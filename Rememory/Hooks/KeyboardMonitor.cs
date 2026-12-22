@@ -95,7 +95,7 @@ namespace Rememory.Hooks
                     }
                     else
                     {
-                        window.ShowWindow();
+                        window.ShowWindow(activate: !_settingsContext.IsOpenWithoutFocusEnabled);
                     }
                     args.Handled = true;
                 }

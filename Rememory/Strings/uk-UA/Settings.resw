@@ -363,6 +363,12 @@
   <data name="Clipboard_ClipsSection.Text" xml:space="preserve">
     <value>Кліпи</value>
   </data>
+  <data name="Clipboard_OpenWithoutFocus.Header" xml:space="preserve">
+    <value>Відкривати без фокуса</value>
+  </data>
+  <data name="Clipboard_OpenWithoutFocus.Description" xml:space="preserve">
+    <value>Відкривати вікно буфера обміну без передачі фокуса від активної програми</value>
+  </data>
   <data name="Clipboard_DragAndDrop.Header" xml:space="preserve">
     <value>Перетягування</value>
   </data>

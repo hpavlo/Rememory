@@ -264,6 +264,14 @@ namespace Rememory.Models
             set => SetSettingsProperty(ref _isClearSearchOnOpenEnabled, value);
         }
 
+        private bool? _isOpenWithoutFocusEnabled;
+
+        [Settings(nameof(IsOpenWithoutFocusEnabled), DefaultValue = true)]
+        public bool IsOpenWithoutFocusEnabled
+        {
+            get => _isOpenWithoutFocusEnabled ??= GetSettingValue<bool>();
+            set => SetSettingsProperty(ref _isOpenWithoutFocusEnabled, value);
+        }
 
         private bool? _isSetInitialTabOnOpenEnabled;
 

@@ -363,6 +363,12 @@
   <data name="Clipboard_ClipsSection.Text" xml:space="preserve">
     <value>Klipler</value>
   </data>
+  <data name="Clipboard_OpenWithoutFocus.Header" xml:space="preserve">
+    <value>Odaklanmadan Aç</value>
+  </data>
+  <data name="Clipboard_OpenWithoutFocus.Description" xml:space="preserve">
+    <value>Aktif uygulamanın odağını almadan pano penceresini aç</value>
+  </data>
   <data name="Clipboard_DragAndDrop.Header" xml:space="preserve">
     <value>Sürükle ve Bırak</value>
   </data>

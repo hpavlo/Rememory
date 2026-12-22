@@ -35,6 +35,7 @@ namespace Rememory.Views.Clipboard
         private bool _pinned = false;
         private bool _cloaked = false;
         private bool _requireDelayOnShow = false;
+        private bool _skipDeactivationCheck = false;
         /// <summary>
         /// Tracks whether a double‑click has been detected during the current cycle.
         /// If true, any pending single‑click action should be suppressed.
@@ -107,12 +108,20 @@ namespace Rememory.Views.Clipboard
             SettingsContext.PropertyChanged += SettingsContext_PropertyChanged;
         }
 
-        public void ShowWindow(ClipboardWindowPosition? position = null)
+        public void ShowWindow(ClipboardWindowPosition? position = null, bool activate = true)
         {
+            if (!activate)
+            {
+                _skipDeactivationCheck = true;
+            }
+
             if (IsVisibleToUser)
             {
                 MoveToStartPosition(position);
-                FinalizeForegroundState();
+                if (activate)
+                {
+                    FinalizeForegroundState();
+                }
                 return;
             }
 
@@ -138,19 +147,26 @@ namespace Rememory.Views.Clipboard
                     DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
                     {
                         Uncloak();
-                        FinalizeForegroundState();
+                        if (activate)
+                        {
+                            FinalizeForegroundState();
+                        }
                     });
                 });
             }
             else
             {
                 Uncloak();
-                FinalizeForegroundState();
+                if (activate)
+                {
+                    FinalizeForegroundState();
+                }
             }
         }
 
         public void HideWindow()
         {
+            _skipDeactivationCheck = false;
             var cloaked = Cloak();
 
             Hiding?.Invoke(this, EventArgs.Empty);
@@ -304,6 +320,11 @@ namespace Rememory.Views.Clipboard
         {
             if (IsVisibleToUser && !Pinned && args.WindowActivationState == WindowActivationState.Deactivated)
             {
+                if (_skipDeactivationCheck)
+                {
+                    _skipDeactivationCheck = false;
+                    return;
+                }
                 HideWindow();
             }
         }

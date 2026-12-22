@@ -14,6 +14,12 @@
                        Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
                        Style="{StaticResource BodyStrongTextBlockStyle}" />
 
+            <tkcontrols:SettingsCard x:Uid="/Settings/Clipboard_OpenWithoutFocus"
+                                     Margin="0,0,0,5"
+                                     HeaderIcon="{tk:FontIcon Glyph=&#xE77B;}">
+                <ToggleSwitch IsOn="{x:Bind ViewModel.SettingsContext.IsOpenWithoutFocusEnabled, Mode=TwoWay}" />
+            </tkcontrols:SettingsCard>
+
             <tkcontrols:SettingsCard x:Uid="/Settings/Clipboard_DragAndDrop"
                                      Margin="0,0,0,5"
                                      HeaderIcon="{tk:FontIcon Glyph=&#xE759;}">
