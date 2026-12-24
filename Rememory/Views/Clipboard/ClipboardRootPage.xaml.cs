@@ -111,9 +111,23 @@ namespace Rememory.Views.Clipboard
         // Do not use preview key down event to avoid window hiding if key pressed on flyout
         private void RootPage_KeyDown(object sender, KeyRoutedEventArgs e)
         {
-            if (e.Key == VirtualKey.Escape)
+            switch (e.Key)
             {
-                _window.HideWindow();
+                // ESC
+                case VirtualKey.Escape:
+                    _window.HideWindow();
+                    return;
+
+                default:
+                    // Search text input (when typing printable characters or Backspace/Delete)
+                    if (ViewModel.IsSearchEnabled && !IsSearchBoxFocused())
+                    {
+                        string charText = KeyboardHelper.GetCharFromKey((int)e.Key);
+                        if (e.Key == VirtualKey.Back || e.Key == VirtualKey.Delete || (!string.IsNullOrEmpty(charText) && !char.IsControl(charText[0])))
+                            SearchBox.Focus(FocusState.Programmatic);
+                    }
+
+                    return;
             }
         }
 
@@ -162,7 +176,10 @@ namespace Rememory.Views.Clipboard
                     e.Handled = true;
                     break;
                 case VirtualKey.Escape:
-                    _window.HideWindow();
+                    if (!string.IsNullOrEmpty(ViewModel.SearchString))
+                        UpdateSearchString(string.Empty);
+                    else
+                        _window.HideWindow();
                     e.Handled = true;
                     break;
             }
