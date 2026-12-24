@@ -363,6 +363,12 @@
   <data name="Clipboard_ClipsSection.Text" xml:space="preserve">
     <value>Clips</value>
   </data>
+  <data name="Clipboard_OpenWithoutFocus.Header" xml:space="preserve">
+    <value>Ohne Fokus öffnen</value>
+  </data>
+  <data name="Clipboard_OpenWithoutFocus.Description" xml:space="preserve">
+    <value>Clipboard-Fenster öffnen, ohne den Fokus von der aktiven Anwendung zu übernehmen</value>
+  </data>
   <data name="Clipboard_DragAndDrop.Header" xml:space="preserve">
     <value>Ziehen und Ablegen</value>
   </data>

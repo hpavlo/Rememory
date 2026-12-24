@@ -366,6 +366,12 @@
   <data name="Clipboard_ClipsSection.Text" xml:space="preserve">
     <value>Các mục sao chép</value>
   </data>
+  <data name="Clipboard_OpenWithoutFocus.Header" xml:space="preserve">
+    <value>Mở không lấy tiêu điểm</value>
+  </data>
+  <data name="Clipboard_OpenWithoutFocus.Description" xml:space="preserve">
+    <value>Mở cửa sổ clipboard mà không lấy tiêu điểm từ ứng dụng đang hoạt động</value>
+  </data>
   <data name="Clipboard_DragAndDrop.Header" xml:space="preserve">
     <value>Kéo và Thả</value>
   </data>

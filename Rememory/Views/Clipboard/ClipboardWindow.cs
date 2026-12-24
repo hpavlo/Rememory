@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Rememory.Helper;
 using Rememory.Helper.WindowBackdrop;
+using Rememory.Hooks;
 using Rememory.Models;
 using Rememory.Views.Settings;
 using System;
@@ -35,6 +36,7 @@ namespace Rememory.Views.Clipboard
         private bool _pinned = false;
         private bool _cloaked = false;
         private bool _requireDelayOnShow = false;
+        private bool _skipDeactivationCheck = false;
         /// <summary>
         /// Tracks whether a double‑click has been detected during the current cycle.
         /// If true, any pending single‑click action should be suppressed.
@@ -46,6 +48,7 @@ namespace Rememory.Views.Clipboard
         /// </summary>
         private bool _trayIconSingleClickPending = false;
         private ClipboardRootPage? _rootPage;
+        private readonly GlobalMouseHook _globalMouseHook = new();
 
         public IntPtr Handle { get; init; }
         public TrayIcon TrayIcon { get; init; }
@@ -81,6 +84,7 @@ namespace Rememory.Views.Clipboard
             _windowPresenter.IsResizable = false;
             _windowPresenter.IsMaximizable = false;
             _windowPresenter.IsMinimizable = false;
+            _windowPresenter.IsAlwaysOnTop = true;
 
             /// Presenter preferred minimum/maximum size doesn't scale after dpi changes
             /// See https://github.com/microsoft/microsoft-ui-xaml/issues/10452
@@ -107,12 +111,24 @@ namespace Rememory.Views.Clipboard
             SettingsContext.PropertyChanged += SettingsContext_PropertyChanged;
         }
 
-        public void ShowWindow(ClipboardWindowPosition? position = null)
+        public void ShowWindow(ClipboardWindowPosition? position = null, bool activate = true)
         {
+            _windowPresenter.IsAlwaysOnTop = true;
+            if (SettingsContext.IsOpenWithoutFocusEnabled)
+                _globalMouseHook.AddMouseHook();
+
+            if (!activate)
+            {
+                _skipDeactivationCheck = true;
+            }
+
             if (IsVisibleToUser)
             {
                 MoveToStartPosition(position);
-                FinalizeForegroundState();
+                if (activate)
+                {
+                    FinalizeForegroundState();
+                }
                 return;
             }
 
@@ -138,20 +154,31 @@ namespace Rememory.Views.Clipboard
                     DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
                     {
                         Uncloak();
-                        FinalizeForegroundState();
+                        _windowPresenter.IsAlwaysOnTop = true;
+                        if (activate)
+                        {
+                            FinalizeForegroundState();
+                        }
                     });
                 });
             }
             else
             {
                 Uncloak();
-                FinalizeForegroundState();
+                _windowPresenter.IsAlwaysOnTop = true;
+                if (activate)
+                {
+                    FinalizeForegroundState();
+                }
             }
         }
 
         public void HideWindow()
         {
+            _skipDeactivationCheck = false;
             var cloaked = Cloak();
+
+            _globalMouseHook.RemoveMouseHook();
 
             Hiding?.Invoke(this, EventArgs.Empty);
             // Hide window to make sure that OS gives focus back to another app
@@ -162,6 +189,14 @@ namespace Rememory.Views.Clipboard
                 // Show window againt to avoid flickers coused by WinUI3 when window is beeng show
                 AppWindow.Show(false);
             }
+        }
+
+        public void HandleLowLevelKeyboardInput(GlobalKeyboardHookEventArgs args)
+        {
+            if (!IsVisibleToUser || _rootPage is null)
+                return;
+
+            _rootPage.HandleLowLevelKeyboardInput(args);
         }
 
         private void FinalizeForegroundState()
@@ -215,6 +250,9 @@ namespace Rememory.Views.Clipboard
             _rootPage.ActualThemeChanged += ClipboardWindow_ActualThemeChanged;
             _rootPage.WindowCaptionArea.SizeChanged += WindowCaptionArea_SizeChanged;
             _rootPage.ViewModel.PropertyChanged += ViewModel_PropertyChanged;
+
+            Cloak();
+            AppWindow.Show(false);
         }
 
         private void ClipboardWindow_ActualThemeChanged(FrameworkElement sender, object args) => App.Current.ThemeService.ApplyTheme();
@@ -304,6 +342,11 @@ namespace Rememory.Views.Clipboard
         {
             if (IsVisibleToUser && !Pinned && args.WindowActivationState == WindowActivationState.Deactivated)
             {
+                if (_skipDeactivationCheck)
+                {
+                    _skipDeactivationCheck = false;
+                    return;
+                }
                 HideWindow();
             }
         }
@@ -318,6 +361,8 @@ namespace Rememory.Views.Clipboard
         {
             SettingsWindow.CloseSettingsWindow();
             SettingsContext.PropertyChanged -= SettingsContext_PropertyChanged;
+
+            _globalMouseHook.Dispose();
 
             Activated -= Window_Activated;
             AppWindow.Closing -= Window_Closing;
@@ -339,6 +384,16 @@ namespace Rememory.Views.Clipboard
         {
             switch (e.PropertyName)
             {
+                case nameof(SettingsContext.IsOpenWithoutFocusEnabled):
+                    if (IsVisibleToUser)
+                    {
+                        if (SettingsContext.IsOpenWithoutFocusEnabled)
+                            _globalMouseHook.AddMouseHook();
+                        else
+                            _globalMouseHook.RemoveMouseHook();
+                    }
+                    break;
+
                 /// Resize hided window if user changing window size from settings.
                 /// This will help to avoid xaml resizing artefacts on window showing
                 case nameof(SettingsContext.WindowWidth):
@@ -653,7 +708,7 @@ namespace Rememory.Views.Clipboard
         /// <param name="height">Height before DPI scale</param>
         private void MoveAndResize(int x, int y, int width, int height)
         {
-            AppWindow.Move(new(x,y));
+            AppWindow.Move(new(x, y));
 
             var windowDpiScale = GetDpiScaleFactor();
             int independedWidth = (int)(width * windowDpiScale);
