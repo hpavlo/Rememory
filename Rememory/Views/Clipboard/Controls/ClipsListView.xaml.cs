@@ -51,7 +51,7 @@ namespace Rememory.Views.Clipboard.Controls
         }
 
         public static readonly DependencyProperty SelectionModeProperty =
-            DependencyProperty.Register(nameof(SelectionMode), typeof(ListViewSelectionMode), typeof(ClipsListView), new PropertyMetadata(ListViewSelectionMode.None));
+            DependencyProperty.Register(nameof(SelectionMode), typeof(ListViewSelectionMode), typeof(ClipsListView), new PropertyMetadata(ListViewSelectionMode.Single));
 
         public ListViewSelectionMode SelectionMode
         {
@@ -89,10 +89,18 @@ namespace Rememory.Views.Clipboard.Controls
 
         public void SetClipFocusedByIndex(int index)
         {
-            var firstClipContainer = ClipsList.ContainerFromIndex(index) as UIElement;
+            if (index < 0 || index >= ClipsList.Items.Count)
+                return;
 
-            firstClipContainer?.StartBringIntoView(new() { AnimationDesired = false });
-            firstClipContainer?.Focus(FocusState.Programmatic);
+            ClipsList.SelectedIndex = index;
+            ClipsList.ScrollIntoView(ClipsList.Items[index]);
+
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                var clipContainer = ClipsList.ContainerFromIndex(index) as UIElement;
+                clipContainer?.StartBringIntoView(new() { AnimationDesired = false });
+                clipContainer?.Focus(FocusState.Programmatic);
+            });
         }
 
         public void ScrollUpTheList()
@@ -100,6 +108,16 @@ namespace Rememory.Views.Clipboard.Controls
             if (ClipsList.Items.Count > 0)
             {
                 ClipsList.ScrollIntoView(ClipsList.Items.First());
+            }
+        }
+
+        public void SelectFirstItem()
+        {
+            if (ClipsList.Items.Count > 0)
+            {
+                ClipsList.SelectedIndex = 0;
+                var itemContainer = ClipsList.ContainerFromIndex(0) as UIElement;
+                itemContainer?.StartBringIntoView(new() { AnimationDesired = false });
             }
         }
 
@@ -202,7 +220,7 @@ namespace Rememory.Views.Clipboard.Controls
                     return;
             }
 
-            if (ClipsList.SelectionMode != ListViewSelectionMode.None)
+            if (ClipsList.SelectionMode == ListViewSelectionMode.Multiple)
             {
                 return;
             }
@@ -267,7 +285,7 @@ namespace Rememory.Views.Clipboard.Controls
 
         private void ClipsList_ItemClick(object sender, ItemClickEventArgs e)
         {
-            if (ClipsList.SelectionMode == ListViewSelectionMode.None
+            if (ClipsList.SelectionMode != ListViewSelectionMode.Multiple
                 && ViewModel.PasteClipCommand.CanExecute(e.ClickedItem))
             {
                 ViewModel.PasteClipCommand.Execute(e.ClickedItem);
@@ -294,7 +312,7 @@ namespace Rememory.Views.Clipboard.Controls
                 return;
             }
 
-            if (ClipsList.SelectionMode == ListViewSelectionMode.None
+            if (ClipsList.SelectionMode != ListViewSelectionMode.Multiple
                 || ClipsList.SelectionMode == ListViewSelectionMode.Multiple && !OrderedSelectedClips.Contains(draggedClip))
             {
                 await ViewModel.OnDragClipStartingAsync(draggedClip, e.Data);
@@ -311,11 +329,12 @@ namespace Rememory.Views.Clipboard.Controls
                 ? Visibility.Collapsed
                 : Visibility.Visible;
 
+            if (sender.Count > 0 && (ClipsList.SelectedIndex < 0 || ClipsList.SelectedIndex >= sender.Count))
+                SelectFirstItem();
+
             // To check if new Clip was inserted to ClipsListView
             if (args.CollectionChange == CollectionChange.ItemInserted)
-            {
                 TriggerMultipleSelectionFooterUpdate();
-            }
         }
 
         private void ClipsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -395,7 +414,7 @@ namespace Rememory.Views.Clipboard.Controls
                     Icon = new FontIcon() { Glyph = "\uEA3B", Foreground = tag.ColorBrush }
                 };
 
-                if (ClipsList.SelectionMode == ListViewSelectionMode.None
+                if (ClipsList.SelectionMode != ListViewSelectionMode.Multiple
                     || ClipsList.SelectionMode == ListViewSelectionMode.Multiple && !OrderedSelectedClips.Contains(clip))
                 {
                     tagItem.IsChecked = clip.Tags.Contains(tag);
@@ -413,7 +432,7 @@ namespace Rememory.Views.Clipboard.Controls
             }
 
             // Toggle bottom separator item visibility
-            if (ClipsList.SelectionMode == ListViewSelectionMode.None)
+            if (ClipsList.SelectionMode != ListViewSelectionMode.Multiple)
             {
                 ClipMenuFlyoutBottomSeparator.Visibility = menuItem.IsEnabled || FilterClipMenuFlyoutItem.IsEnabled ? Visibility.Visible : Visibility.Collapsed;
             }
@@ -430,5 +449,127 @@ namespace Rememory.Views.Clipboard.Controls
         }
 
         #endregion
+
+        public bool HandleLowLevelKeyboardInput(VirtualKey key, bool isCtrlPressed, bool isShiftPressed, bool isAltPressed)
+        {
+            if (ClipsList.SelectedItem is null && ClipsList.Items.Count > 0)
+                ClipsList.SelectedIndex = 0;
+
+            bool hasMultipleSelection = ClipsList.SelectionMode == ListViewSelectionMode.Multiple && OrderedSelectedClips.Count > 0;
+            var selectedClip = ClipsList.SelectedItem as ClipModel;
+
+            switch (key)
+            {
+                case VirtualKey.Up:
+                    if (ClipsList.Items.Count > 0)
+                    {
+                        int current = ClipsList.SelectedIndex;
+                        if (current <= 0)
+                            RequestSearchBoxFocus?.Invoke(this, EventArgs.Empty);
+                        else
+                        {
+                            int newIndex = current - 1;
+                            SetClipFocusedByIndex(newIndex);
+                        }
+                    }
+                    return true;
+
+                case VirtualKey.Down:
+                    if (ClipsList.Items.Count > 0)
+                    {
+                        int current = ClipsList.SelectedIndex;
+                        int newIndex = current >= 0 ? Math.Min(current + 1, ClipsList.Items.Count - 1) : 0;
+                        SetClipFocusedByIndex(newIndex);
+                    }
+                    return true;
+
+                case VirtualKey.Left:
+                    if (_clipPreviewFlyout.IsOpen)
+                    {
+                        _clipPreviewFlyout.ShowPreviousFormatPreview();
+                        return true;
+                    }
+                    return false;
+
+                case VirtualKey.Right:
+                    if (_clipPreviewFlyout.IsOpen)
+                    {
+                        _clipPreviewFlyout.ShowNextFormatPreview();
+                        return true;
+                    }
+                    return false;
+
+                case VirtualKey.Enter:
+                    if (hasMultipleSelection)
+                    {
+                        if (ViewModel.PasteClipsCommand.CanExecute(OrderedSelectedClips))
+                            ViewModel.PasteClipsCommand.Execute(OrderedSelectedClips);
+                    }
+                    else if (selectedClip != null)
+                    {
+                        if (isShiftPressed)
+                        {
+                            if (ViewModel.PasteClipAsPlainTextCommand.CanExecute(selectedClip))
+                            {
+                                KeyboardHelper.MultiKeyAction([VirtualKey.Shift], KeyboardHelper.KeyAction.Up);
+                                ViewModel.PasteClipAsPlainTextCommand.Execute(selectedClip);
+                            }
+                        }
+                        else
+                        {
+                            if (ViewModel.PasteClipCommand.CanExecute(selectedClip))
+                            {
+                                ViewModel.PasteClipCommand.Execute(selectedClip);
+                            }
+                        }
+                    }
+                    return true;
+
+                case VirtualKey.Space:
+                    if (_clipPreviewFlyout.IsOpen)
+                        _clipPreviewFlyout.Hide();
+                    else if (selectedClip != null)
+                        _clipPreviewFlyout.ShowDataPreview(selectedClip, ViewModel.SearchString, this);
+                    return true;
+
+                case VirtualKey.C when isCtrlPressed:
+                    if (hasMultipleSelection)
+                    {
+                        if (ViewModel.CopyClipsCommand.CanExecute(OrderedSelectedClips))
+                            ViewModel.CopyClipsCommand.Execute(OrderedSelectedClips);
+                    }
+                    else if (selectedClip != null && ViewModel.CopyClipCommand.CanExecute(selectedClip))
+                        ViewModel.CopyClipCommand.Execute(selectedClip);
+                    return true;
+
+                case VirtualKey.U when isCtrlPressed:
+                    if (selectedClip != null && ViewModel.EditClipCommand.CanExecute(selectedClip))
+                        ViewModel.EditClipCommand.Execute(selectedClip);
+                    return true;
+
+                case VirtualKey.Delete when isShiftPressed:
+                    if (hasMultipleSelection)
+                    {
+                        if (ViewModel.DeleteClipsCommand.CanExecute(OrderedSelectedClips))
+                            ViewModel.DeleteClipsCommand.Execute(OrderedSelectedClips);
+                    }
+                    else if (selectedClip != null && ViewModel.DeleteClipCommand.CanExecute(selectedClip))
+                    {
+                        int currentIndex = ClipsList.SelectedIndex;
+                        ViewModel.DeleteClipCommand.Execute(selectedClip);
+                        DispatcherQueue.TryEnqueue(() =>
+                        {
+                            if (ClipsList.Items.Count > 0)
+                            {
+                                int newIndex = Math.Clamp(currentIndex, 0, ClipsList.Items.Count - 1);
+                                SetClipFocusedByIndex(newIndex);
+                            }
+                        });
+                    }
+                    return true;
+            }
+
+            return false;
+        }
     }
 }

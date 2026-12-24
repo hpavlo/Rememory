@@ -97,13 +97,37 @@ namespace Rememory.Helper
 
             if (NativeHelper.GetKeyboardState(keyboardState))
             {
-                uint scanCode = NativeHelper.MapVirtualKey((uint)virtualKey, 0);
-                int result = NativeHelper.ToUnicode((uint)virtualKey, scanCode, keyboardState, charBuffer, charBuffer.Capacity, 0);
+                // Clear Ctrl, Alt, Win modifier states to prevent control character artifacts
+                keyboardState[(int)VirtualKey.Control] = 0;
+                keyboardState[(int)VirtualKey.LeftControl] = 0;
+                keyboardState[(int)VirtualKey.RightControl] = 0;
+                keyboardState[(int)VirtualKey.Menu] = 0;
+                keyboardState[(int)VirtualKey.LeftMenu] = 0;
+                keyboardState[(int)VirtualKey.RightMenu] = 0;
+                keyboardState[(int)VirtualKey.LeftWindows] = 0;
+                keyboardState[(int)VirtualKey.RightWindows] = 0;
 
-                if (result > 0)
+                IntPtr foregroundHwnd = NativeHelper.GetForegroundWindow();
+                uint threadId = NativeHelper.GetWindowThreadProcessId(foregroundHwnd, out _);
+                IntPtr hkl = NativeHelper.GetKeyboardLayout(threadId);
+                if (hkl == IntPtr.Zero)
+                    hkl = NativeHelper.GetKeyboardLayout(0);
+
+                uint scanCode = NativeHelper.MapVirtualKey((uint)virtualKey, 0);
+                // Flag 0x04 = DONT_CHANGE_KEYSTATE (Windows 10 1607+), prevents modifying kernel dead-key state buffer
+                int result = NativeHelper.ToUnicodeEx((uint)virtualKey, scanCode, keyboardState, charBuffer, charBuffer.Capacity, 0x04, hkl);
+
+                if (result == 0)
+                    result = NativeHelper.ToUnicodeEx((uint)virtualKey, scanCode, keyboardState, charBuffer, charBuffer.Capacity, 0, hkl);
+
+                // If dead key (result < 0), flush dead key state with space key
+                if (result < 0)
                 {
-                    return charBuffer.ToString();
+                    var dummyBuffer = new StringBuilder(2);
+                    NativeHelper.ToUnicodeEx((uint)VirtualKey.Space, NativeHelper.MapVirtualKey((uint)VirtualKey.Space, 0), keyboardState, dummyBuffer, dummyBuffer.Capacity, 0, hkl);
                 }
+                else if (result > 0)
+                    return charBuffer.ToString();
             }
 
             return string.Empty;

@@ -25,7 +25,7 @@ namespace Rememory.Helper
 
         [DllImport("user32.dll")]
         internal static extern IntPtr GetForegroundWindow();
-        
+
         [DllImport("user32.dll")]
         internal static extern bool SetForegroundWindow(IntPtr hWnd);
 
@@ -168,6 +168,9 @@ namespace Rememory.Helper
         [DllImport("user32.dll")]
         internal static extern bool GetKeyboardState(byte[] lpKeyState);
 
+        [DllImport("user32.dll")]
+        internal static extern IntPtr GetKeyboardLayout(uint idThread);
+
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         internal static extern int ToUnicode(
             uint wVirtKey,
@@ -176,6 +179,32 @@ namespace Rememory.Helper
             [Out, MarshalAs(UnmanagedType.LPWStr, SizeParamIndex = 4)] StringBuilder pwszBuff,
             int cchBuff,
             uint wFlags);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        internal static extern int ToUnicodeEx(
+            uint wVirtKey,
+            uint wScanCode,
+            byte[] lpKeyState,
+            [Out, MarshalAs(UnmanagedType.LPWStr, SizeParamIndex = 4)] StringBuilder pwszBuff,
+            int cchBuff,
+            uint wFlags,
+            IntPtr dwhkl);
+
+        [DllImport("user32.dll")]
+        internal static extern bool GetWindowRect(IntPtr hWnd, out Rect lpRect);
+
+        [StructLayout(LayoutKind.Sequential)]
+        internal struct POINT
+        {
+            public int X;
+            public int Y;
+        }
+
+        [DllImport("user32.dll")]
+        internal static extern IntPtr WindowFromPoint(POINT Point);
+
+        [DllImport("kernel32.dll")]
+        internal static extern uint GetCurrentProcessId();
 
 
         internal const int DWMWA_CLOAK = 13;
